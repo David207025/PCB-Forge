@@ -60,13 +60,13 @@
           "hatch_smoothing_level": 0,
           "hatch_smoothing_value": 0.1,
           "hatch_thickness": 1.0,
-          "min_clearance": 0.25,
-          "min_island_area": 10.0,
-          "min_thickness": 0.25,
+          "min_clearance": 0.2,
+          "min_island_area": 0.0013161349,
+          "min_thickness": 0.5,
           "pad_connection": 2,
           "remove_islands": 0,
-          "thermal_relief_gap": 0.25,
-          "thermal_relief_spoke_width": 0.25
+          "thermal_relief_gap": 0.5,
+          "thermal_relief_spoke_width": 0.5
         }
       },
       "diff_pair_dimensions": [
@@ -78,20 +78,8 @@
       ],
       "drc_exclusions": [
         [
-          "silk_edge_clearance|107223288|98349888|e831c576-8038-4922-82f4-bd20c7a21a80|757fea58-60b4-49a7-bd15-38a441159e1b",
-          "USB-C Connector"
-        ],
-        [
-          "silk_edge_clearance|111094471|106651668|e831c576-8038-4922-82f4-bd20c7a21a80|af7c355e-fc66-4a52-ab6c-8dc47c2344bc",
-          "USB-C Connector"
-        ],
-        [
-          "silk_edge_clearance|126795800|84461000|e831c576-8038-4922-82f4-bd20c7a21a80|f5e1357d-0d6e-4c39-bd7f-85fa88f9c42d",
-          "ESP-Antenna"
-        ],
-        [
-          "silk_edge_clearance|148895800|84461000|e831c576-8038-4922-82f4-bd20c7a21a80|9145e8d1-d684-4a7c-8491-17c86deb2d2e",
-          "ESP-Antenna"
+          "starved_thermal|148295801|132581000|176ce784-e3d9-473d-b3ea-bde28e95967f|d7232477-7775-406f-9c46-b5962392493e|B.Cu",
+          "Battery Connector"
         ]
       ],
       "meta": {
@@ -923,7 +911,7 @@
         "uuid": "541edf84-ce03-4785-9c85-09d790cdcb4c"
       }
     ],
-    "used_designators": "",
+    "used_designators": "V1-2,C1-14,U1-2,SW1-2,RV1,N1-2,R1-19,H1-5,X1-5,L1,JP1,#PWR1-31",
     "variants": []
   },
   "sheets": [

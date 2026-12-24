@@ -10,12 +10,12 @@ package-extension.js
 Full end-to-end packaging pipeline for the PCB Forge VS Code extension.
 Run via: `node package-extension.js` or `pnpm package` from the repo root.
 Pipeline steps:
-0. Read the version number from extension/package.json
+0. Read extension metadata (name, publisher, version) from extension/package.json
 1. Generate icons via generate_icons.py (Python 3 required)
 2. Install / sync all pnpm workspace dependencies
 3. Build the React web-ui and sync assets into extension/dist/
 4. Compile the extension TypeScript (extension/src/ → extension/out/)
-5. Package everything into build/pcb-forge-<version>.vsix
+5. Package everything into build/<name>-<version>.vsix
 
 ### `function run(command, cwd)`
 
@@ -24,6 +24,11 @@ it doesn't already exist. Logs the command before executing.
 @param {string} command - Shell command to run
 @param {string} cwd     - Working directory for the command
 
+### `function packageExtension()`
+
+Builds and packages the extension, returning metadata and the VSIX path.
+@returns {{ outputPath: string, extensionId: string, version: string, name: string }}
+
 ---
 
 ## Script: `deploy-extension.js`
@@ -31,25 +36,14 @@ it doesn't already exist. Logs the command before executing.
 ### `const`
 
 deploy-extension.js
-Packages the PCB Forge extension and immediately installs it into a local
-VS Code-compatible editor for quick testing.
+Packages the PCB Forge extension (via package-extension.js) and immediately
+installs it into a local VS Code-compatible editor for quick testing.
 Usage:
 node deploy-extension.js [cliTool]
 Arguments:
 cliTool  (optional) — the VS Code CLI binary to use for install/uninstall.
 Defaults to 'code'. Pass 'cursor' or 'code-insiders' as needed.
 Example: node deploy-extension.js cursor
-Pipeline steps:
-1. Read extension version & publisher from extension/package.json
-2. Package the extension into build/pcb-forge-<version>.vsix via vsce
-3. Uninstall the previous version from the editor (if present)
-4. Install the freshly built VSIX
-
-### `function run(command, cwd)`
-
-Runs a shell command synchronously, creating `cwd` if it doesn't exist.
-@param {string} command - Shell command to execute
-@param {string} cwd     - Working directory
 
 ---
 

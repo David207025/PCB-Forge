@@ -3,7 +3,7 @@
   "name": "pcbforge",
   "displayName": "PCB-Forge",
   "description": "Next-gen PCB design tool for VS Code",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "icon": "images/icon.png",
   "repository": {
     "type": "git",
@@ -13,7 +13,9 @@
   "engines": {
     "vscode": "^1.89.0"
   },
-  "activationEvents": ["onCommand:pcb-forge.openEditor"],
+  "activationEvents": [
+    "onCommand:pcb-forge.openEditor"
+  ],
   "main": "./out/extension.js",
   "contributes": {
     "viewsContainers": {
@@ -92,8 +94,13 @@
     "languages": [
       {
         "id": "pcbf",
-        "aliases": ["PCB Forge Project", "pcbf"],
-        "extensions": [".pcbf"],
+        "aliases": [
+          "PCB Forge Project",
+          "pcbf"
+        ],
+        "extensions": [
+          ".pcbf"
+        ],
         "configuration": "./language-configuration.json",
         "icon": {
           "light": "./images/icon.png",
