@@ -65,7 +65,7 @@
         "page": "1",
         "pages": "1"
       },
-      "path": "/Users/davidvacaroiu/Documents/_Code_/_RustRover_/PCB-Forge/test/test.md"
+      "path": "./test.md"
     }
   ]
 }

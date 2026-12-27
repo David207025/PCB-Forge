@@ -14,24 +14,6 @@
         )
       ]
     }
-  } else if (path.ends-with("csv")) {
-    if path != "" {
-      let bom_data = csv(path)
-      let headers = bom_data.at(0)
-      let rows = bom_data.slice(1)
-      place(top + left)[
-        #block(
-          width: 100%,
-          height: 100%,
-          inset: 12pt,
-          table(
-            columns: headers.len(),
-            ..headers.map(h => [*#h*]),
-            ..rows.flatten(),
-          ),
-        )
-      ]
-    }
   } else {
     if path != "" {
       place(
@@ -55,6 +37,8 @@
   let frame_height = 100% - 2cm
   let dx = 1cm
   let dy = 1cm
+  let info_height = 42mm
+  let content_offset = 0mm
   if layout.orientation {
     frame_width = 100% - 2cm
     frame_height = 100% - 3cm
@@ -63,6 +47,7 @@
     frame_width = 100% - 3cm
     frame_height = 100% - 2cm
     dx = 2cm
+    content_offset = info_height
   }
 
   let stroke = 2pt + black
@@ -76,16 +61,22 @@
       inset: 0pt,
     )[
 
-      #input_content(content, path)
-
-
+      #place(top + left, dx: 0%, dy: 0%)[
+        #box(
+          width: 100%,
+          height: 100% - content_offset,
+          [
+            #input_content(content, path)
+          ],
+        )
+      ]
 
       // Split of 15 for the rows on the right
       // Split of 5 for the middle column
       #place(bottom + right)[
         #block(
           width: 180mm,
-          height: 42mm,
+          height: info_height,
           stroke: stroke,
           inset: 0pt,
           fill: rgb("ffffff"),
@@ -568,6 +559,7 @@
           ),
         )
       ]
+
     ]
   ]
 }

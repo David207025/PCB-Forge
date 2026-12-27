@@ -1,6 +1,6 @@
 #import "layout.typ": render_page
 
-#let project = ("global_fields": ("betreuer": "SreS", "date": "09.09.2026", "document_status": "Prototyp", "gepr": "VacD", "gez": "VacD", "id_nr": "5AHEL", "lang": "DE", "material": "", "name": "David Vacaroiu", "revision": "1", "scale": "1:1", "share": "SreS", "subtitle": "OmniControl", "title": "", "tolerance": "", "version": "1.0"), "pages": (("content": "sch", "layout": ("orientation": true, "size": "a4"), "local_fields": ("document_title": "Beilage", "document_type": "Schaltplan", "page": "1", "pages": "1"), "path": "Venturi_MainPCB_1794348809.svg", "variant": "default"),))
+#let project = ("global_fields": ("betreuer": "SteK", "date": "09.09.2026", "document_status": "Prototyp", "gepr": "VacD", "gez": "VacD", "id_nr": "5AHEL", "lang": "DE", "material": "", "name": "David Vacaroiu", "revision": "1", "scale": "1:1", "share": "SteK", "subtitle": "Main PCB", "title": "Venturi", "tolerance": "", "version": "1.0"), "pages": (("content": "sch", "layout": ("orientation": true, "size": "a4"), "local_fields": ("document_title": "Beilage", "document_type": "Schaltplan", "page": "1", "pages": "1"), "path": "Venturi_MainPCB_1798115784.svg", "variant": "default"),))
 #let global_fields = project.global_fields
 #let page_data = project.pages.at(0)
 
