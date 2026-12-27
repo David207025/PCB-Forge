@@ -5,13 +5,13 @@
  * and project utility scripts to generate clean Markdown documentation in docs/.
  *
  * Usage:
- *   node generate-docs.js
+ *   node scripts/generate-docs.js
  */
 
 const fs = require('fs');
 const path = require('path');
 
-const rootDir = __dirname;
+const rootDir = path.resolve(__dirname, '..');
 const docsDir = path.join(rootDir, 'docs');
 
 if (!fs.existsSync(docsDir)) {
@@ -159,9 +159,9 @@ console.log('✅ Generated docs/pcbfapi.md');
 
 // 2. Scripts documentation
 const scripts = [
-  'package-extension.js',
-  'deploy-extension.js',
-  'update-version.js',
+  'scripts/package-extension.js',
+  'scripts/deploy-extension.js',
+  'scripts/update-version.js',
   'extension/build-webview.js',
 ];
 

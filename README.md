@@ -2,7 +2,7 @@
 
 A comprehensive, developer-centric documentation toolchain for hardware and PCB engineers. **PCB Forge** integrates a **VS Code extension**, a **native Rust backend (`pcbfapi`)**, automated **KiCad CLI** exports, and an in-memory **Typst** compilation engine to generate publication-grade PDF documentation, manufacturing packets, and schematic sheets directly from your EDA project files.
 
-**Note:** The current repository status is for the new implementation of PCB-Forge. Past versions have been deleted due to incompatibility and performance issues.
+**Note:** The current repository status is for the new implementation of PCB-Forge. Commits of past versions have been removed due to incompatibility issues between versions, as well as complete folder restructuring.
 
 ---
 
@@ -69,23 +69,23 @@ brew services start pcbfapi
 
 The project includes several automation scripts at the repository root. Below is a detailed guide on what each script does and when to use it:
 
-### 1. `deploy-extension.js` — Local Extension Development
-* **Command:** `pnpm deploy` or `node deploy-extension.js`
+### 1. `scripts/deploy-extension.js` — Local Extension Development
+* **Command:** `pnpm deploy` or `node scripts/deploy-extension.js`
 * **What it does:**
   1. Runs `pnpm build` (which compiles `extension/web-ui` with Vite and compiles extension TypeScript with `tsc`).
-  2. Runs `node package-extension.js` to create the `.vsix` installer package.
+  2. Runs `node scripts/package-extension.js` to create the `.vsix` installer package.
   3. Automatically executes `code --install-extension <path-to-vsix> --force` to install the newly built extension directly into your local VS Code.
 * **When to use:** Whenever you make changes to the VS Code extension or webview and want to test them immediately in VS Code.
 
-### 2. `package-extension.js` — VSIX Package Bundler
-* **Command:** `pnpm package` or `node package-extension.js`
+### 2. `scripts/package-extension.js` — VSIX Package Bundler
+* **Command:** `pnpm package` or `node scripts/package-extension.js`
 * **What it does:**
   1. Copies the built webview bundle from `extension/web-ui/dist/` into `extension/web/`.
   2. Invokes `@vscode/vsce package` with clean exclusions (ignoring node_modules, source TS files, and web-ui source code) to produce a lean `.vsix` file in the `build/` directory.
 * **When to use:** When you need a clean `.vsix` bundle for distribution without installing it locally.
 
-### 3. `update-version.js` — Monorepo Version Synchronizer
-* **Command:** `node update-version.js <new-version>` (e.g. `node update-version.js 0.4.0`)
+### 3. `scripts/update-version.js` — Monorepo Version Synchronizer
+* **Command:** `node scripts/update-version.js <new-version>` (e.g. `node scripts/update-version.js 0.4.0`)
 * **What it does:**
   * Synchronizes the semantic version across all four project manifests in one pass:
     - Root `package.json`
@@ -94,8 +94,8 @@ The project includes several automation scripts at the repository root. Below is
     - Frontend manifest `extension/web-ui/package.json`
 * **When to use:** Before making a new release or when bumping version numbers.
 
-### 4. `generate-docs.js` — Automated Markdown Documentation Generator
-* **Command:** `pnpm docs` or `node generate-docs.js`
+### 4. `scripts/generate-docs.js` — Automated Markdown Documentation Generator
+* **Command:** `pnpm docs` or `node scripts/generate-docs.js`
 * **What it does:**
   1. Scans all Rust source files in `pcbfapi/src/` (`main.rs`, `forge.rs`, `definitions.rs`, `tray.rs`), extracting module-level documentation (`//!`) and item doc comments (`///`).
   2. Scans TypeScript and JavaScript scripts for JSDoc comment blocks (`/** ... */`).
@@ -109,7 +109,7 @@ The project includes several automation scripts at the repository root. Below is
 * **Command:** `./release.sh [new-version]` (e.g. `./release.sh 0.4.0` or `./release.sh`)
 * **What it does:**
   1. Updates the version across all manifests if a version parameter is passed.
-  2. Runs `node generate-docs.js` to update documentation in `docs/`.
+  2. Runs `node scripts/generate-docs.js` to update documentation in `docs/`.
   3. Builds frontend webview and compiles extension TypeScript (`pnpm run build`).
   4. Packages the `.vsix` extension bundle.
   5. Publishes the extension to the VS Code Marketplace if `VSCE_PAT` is defined.
@@ -138,8 +138,8 @@ The project includes several automation scripts at the repository root. Below is
   * Runs `cargo build --release` inside `pcbfapi/` and copies the compiled binary to `~/.pcb-forge/bin/pcbfapi`.
 * **When to use:** When developing or testing the Rust daemon natively on your system.
 
-### 9. `generate_icons.py` — Icon Generator
-* **Command:** `python3 generate_icons.py`
+### 9. `scripts/generate_icons.py` — Icon Generator
+* **Command:** `python3 scripts/generate_icons.py`
 * **What it does:**
   * Uses Pillow / Python to generate multi-resolution PNG and icon assets from the master icon files for the system tray and extension.
 
@@ -182,3 +182,25 @@ The project includes several automation scripts at the repository root. Below is
 ## 🧪 Example & Testing Environment
 
 A complete, self-contained example workspace is available in the [`test/`](./test) directory (see [`test/README.md`](./test/README.md) for full setup and usage instructions). It includes a sample `.pcbf` project configuration, cloned **Venturi** KiCad schematic and PCB files, and an automated script that installs the required template into `~/.pcb-forge/templates`, syncs its schema, and compiles a full multi-page PDF document via the `pcbfapi` daemon.
+
+## Generating a PDF
+
+For testing purposes, please refer to [`test/README.md`](./test/README.md). This section contains a more in-depth explanation of all commands, as well as the order that they should be run.
+
+**Attention:** This section assumes that the API is already installed using ```homebrew``` or the installer found on [`GitHub`](https://github.com/David207025/PCB-Forge).
+
+### Useful commands
+
+| Command (Command Palette) | Command ID | Backend / Action | Description |
+| --- | --- | --- | --- |
+| `PCB Forge: Open Dashboard` | `pcb-forge.openDashboard` | Opens webview panel | Opens the PCB Forge dashboard UI in an editor tab. |
+| `PCB Forge: Create Template` | `pcb-forge.createTemplate` | `POST /init-template` | Prompts for a template name and initializes a new template in `~/.pcb-forge/templates/src/`. |
+| `PCB Forge: Create Project` | `pcb-forge.createProject` | `POST /init-project` | Prompts for a template name and target directory, then creates a `<template>.pcbf` project file. |
+| `PCB Forge: Generate Templates` | `pcb-forge.generateTemplates` | `POST /gen-templates` | Regenerates JSON schemas for all templates in `~/.pcb-forge/templates/generated/` and refreshes the dashboard. |
+| `PCB Forge: Generate Project` | `pcb-forge.generateProject` | `POST /gen-project` | Validates and compiles a `.pcbf` project file into a PDF. Uses the active editor, `.env` `PROJECT_PATH`, or a file picker. |
+| `PCB Forge: Export pages to Typst` | `pcb-forge.exportPages` | `POST /export-pages` | Exports the active `.pcbf` project's pages to Typst source files in a chosen folder (or the default location). |
+| `PCB Forge: Check KiCad Access & Permissions` | `pcb-forge.checkAccess` | `POST /check-access` (fallback: `pcbfapi check-access`) | Verifies KiCad CLI availability and prompts for OS permissions if needed. |
+| `PCB Forge: Register Background Service (Boot Autostart)` | `pcb-forge.installDaemon` | `pcbfapi service install` | Registers `pcbfapi` as an auto-starting background service (LaunchAgent / systemd / Windows service). |
+| `PCB Forge: Start Background Service` | `pcb-forge.startDaemon` | `pcbfapi service start` (fallback: `brew services start` / `systemctl --user start`) | Starts the `pcbfapi` daemon and polls `/health` until it comes online. |
+| `PCB Forge: Stop Background Service` | `pcb-forge.stopDaemon` | `pcbfapi service stop` (fallback: `brew services stop`) | Stops the running `pcbfapi` background service and updates the status bar. |
+| `PCB Forge: Restart Background Service` | `pcb-forge.restartDaemon` | Stop then start service | Stops the daemon, waits 1 second, and starts it again. |

@@ -3,7 +3,7 @@
   "name": "pcbforge",
   "displayName": "PCB-Forge",
   "description": "Next-gen PCB design tool for VS Code",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "icon": "images/icon.png",
   "repository": {
     "type": "git",
@@ -13,29 +13,9 @@
   "engines": {
     "vscode": "^1.89.0"
   },
-  "activationEvents": [
-    "onCommand:pcb-forge.openEditor"
-  ],
+  "activationEvents": [],
   "main": "./out/extension.js",
   "contributes": {
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "pcbForgeActivityBar",
-          "title": "PCB Forge",
-          "icon": "media/icon.svg"
-        }
-      ]
-    },
-    "views": {
-      "pcbForgeActivityBar": [
-        {
-          "type": "webview",
-          "id": "pcbForgeSidebarView",
-          "name": "PCB Forge"
-        }
-      ]
-    },
     "commands": [
       {
         "command": "pcb-forge.openDashboard",
@@ -82,15 +62,6 @@
         "title": "PCB Forge: Export pages to Typst"
       }
     ],
-    "menus": {
-      "view/title": [
-        {
-          "command": "pcb-forge.openDashboard",
-          "when": "view == pcbForgeControlPanel",
-          "group": "navigation"
-        }
-      ]
-    },
     "languages": [
       {
         "id": "pcbf",

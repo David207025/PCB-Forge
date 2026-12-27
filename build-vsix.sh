@@ -17,7 +17,7 @@ echo "🔨 Building frontend webview and extension..."
 pnpm run build
 
 echo "📦 Packaging VS Code extension VSIX..."
-node package-extension.js
+node scripts/package-extension.js
 
 VERSION=$(node -p "require('./extension/package.json').version")
 VSIX_PATH="build/pcb-forge-${VERSION}.vsix"

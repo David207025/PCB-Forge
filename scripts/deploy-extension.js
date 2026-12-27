@@ -5,18 +5,19 @@
  * installs it into a local VS Code-compatible editor for quick testing.
  *
  * Usage:
- *   node deploy-extension.js [cliTool]
+ *   node scripts/deploy-extension.js [cliTool]
  *
  * Arguments:
  *   cliTool  (optional) — the VS Code CLI binary to use for install/uninstall.
  *            Defaults to 'code'. Pass 'cursor' or 'code-insiders' as needed.
- *            Example: node deploy-extension.js cursor
+ *            Example: node scripts/deploy-extension.js cursor
  */
 
 const { execSync } = require('child_process');
+const path = require('path');
 const { packageExtension, run } = require('./package-extension');
 
-const rootDir = __dirname;
+const rootDir = path.resolve(__dirname, '..');
 const cliTool = process.argv[2] || 'code';
 
 try {

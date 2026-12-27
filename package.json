@@ -1,6 +1,6 @@
 {
   "name": "pcbforge",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "",
   "homepage": "https://github.com/David207025/PCB-Forge#readme",
   "bugs": {
@@ -13,13 +13,14 @@
   "license": "ISC",
   "author": "",
   "type": "commonjs",
-  "main": "package-extension.js",
+  "main": "scripts/package-extension.js",
   "scripts": {
     "build": "pnpm --filter pcbforge run build:webview && pnpm --filter pcbforge run compile",
-    "deploy": "pnpm build && node deploy-extension.js",
+    "deploy": "pnpm build && node scripts/deploy-extension.js",
     "build:webview": "pnpm --filter pcbforge run build:webview",
     "compile:extension": "pnpm --filter pcbforge run compile",
-    "package": "node package-extension.js",
-    "docs": "node generate-docs.js"
+    "package": "node scripts/package-extension.js",
+    "docs": "node scripts/generate-docs.js",
+    "version:ui": "node scripts/version-ui.js"
   }
 }

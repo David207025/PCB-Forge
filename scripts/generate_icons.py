@@ -57,8 +57,9 @@ def generate_pngs_from_svg(svg_path, tray_output_path, vscode_output_path):
 
 
 # Run the exporter pointing to your SVG inside the icons folder
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 generate_pngs_from_svg(
-  svg_path='icons/img.svg',
-  tray_output_path='pcbfapi/res/icon.png',
-  vscode_output_path='extension/images/icon.png'
+  svg_path=os.path.join(REPO_ROOT, 'icons', 'img.svg'),
+  tray_output_path=os.path.join(REPO_ROOT, 'pcbfapi', 'res', 'icon.png'),
+  vscode_output_path=os.path.join(REPO_ROOT, 'extension', 'images', 'icon.png')
 )

@@ -40,7 +40,7 @@ gh auth status >/dev/null
 # Step 1: Version update if argument provided
 if [ -n "$NEW_VERSION" ]; then
   echo "🔄 Updating version to $NEW_VERSION across all manifests..."
-  node update-version.js "$NEW_VERSION"
+  node scripts/update-version.js "$NEW_VERSION"
 fi
 
 # Extract current version
@@ -55,7 +55,7 @@ echo "🚀 Starting full release workflow for $TAG"
 
 # Step 2: Regenerate documentation
 echo "📚 Generating documentation in docs/..."
-node generate-docs.js
+node scripts/generate-docs.js
 
 # Step 3: Build webview & compile extension
 echo "🔨 Building frontend webview and extension..."
@@ -63,7 +63,7 @@ pnpm run build
 
 # Step 4: Package VSIX
 echo "📦 Packaging VS Code extension VSIX..."
-node package-extension.js
+node scripts/package-extension.js
 
 # Step 5: Publish extension to VS Code Marketplace (if token is available)
 if [ -n "$VSCE_PAT" ]; then

@@ -2,7 +2,7 @@
  * package-extension.js
  *
  * Full end-to-end packaging pipeline for the PCB Forge VS Code extension.
- * Run via: `node package-extension.js` or `pnpm package` from the repo root.
+ * Run via: `node scripts/package-extension.js` or `pnpm package` from the repo root.
  *
  * Pipeline steps:
  *   0. Read extension metadata (name, publisher, version) from extension/package.json
@@ -17,7 +17,7 @@ const { execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
-const rootDir = __dirname;
+const rootDir = path.resolve(__dirname, '..');
 const extensionDir = path.join(rootDir, 'extension');
 const buildDir = path.join(rootDir, 'build');
 
@@ -54,7 +54,7 @@ function packageExtension() {
 
   // ── Step 1: Generate crisp PNG icons from SVG source ───────────────────────
   console.log('\n🎨 Generating crisp icons using Python script...');
-  const pythonScriptPath = path.join(rootDir, 'generate_icons.py');
+  const pythonScriptPath = path.join(__dirname, 'generate_icons.py');
   if (fs.existsSync(pythonScriptPath)) {
     run(`python3 "${pythonScriptPath}"`, rootDir);
   } else {
