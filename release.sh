@@ -4,10 +4,10 @@
 # ==============================================================================
 #
 # Automates the complete end-to-end release process:
-#   1. (Optional) Syncs version across all package manifests (update-version.js)
-#   2. Regenerates Markdown API docs in docs/ (generate-docs.js)
+#   1. (Optional) Syncs version across all package manifests (scripts/update-version.js)
+#   2. Regenerates Markdown API docs in docs/ (scripts/generate-docs.js)
 #   3. Builds web-ui and compiles the VS Code extension
-#   4. Packages the VSIX extension bundle (package-extension.js)
+#   4. Packages the VSIX extension bundle (scripts/package-extension.js)
 #   5. Publishes VSIX to VS Code Marketplace (if VSCE_PAT is available)
 #   6. Commits and pushes changes to main branch
 #   7. Compiles macOS binaries natively and Windows binary via Docker

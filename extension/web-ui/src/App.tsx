@@ -3,7 +3,6 @@ import { useEffect, useMemo } from "react";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import HomePage from "./pages/HomePage";
-import DBPage from "./pages/DBPage";
 import { useVscodeTheme } from "./useVscodeTheme";
 
 function getCssVar(name: string, fallback: string): string {
@@ -72,7 +71,6 @@ export default function App() {
         <ExtensionMessageListener />
         <Routes>
           <Route path="/" index element={<HomePage />} />
-          <Route path="/db" element={<DBPage />} />
         </Routes>
       </HashRouter>
     </ThemeProvider>

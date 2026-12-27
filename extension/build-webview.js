@@ -10,7 +10,7 @@
  *   3. Copy web-ui/dist/ → extension/dist/
  *
  * This script is invoked by the `build:webview` npm script in extension/package.json
- * and by the root package-extension.js packaging pipeline.
+ * and by the scripts/package-extension.js packaging pipeline.
  */
 
 const { execSync } = require('child_process');

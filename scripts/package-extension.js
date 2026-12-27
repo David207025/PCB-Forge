@@ -6,7 +6,7 @@
  *
  * Pipeline steps:
  *   0. Read extension metadata (name, publisher, version) from extension/package.json
- *   1. Generate icons via generate_icons.py (Python 3 required)
+ *   1. Generate icons via scripts/generate_icons.py (Python 3 required)
  *   2. Install / sync all pnpm workspace dependencies
  *   3. Build the React web-ui and sync assets into extension/dist/
  *   4. Compile the extension TypeScript (extension/src/ → extension/out/)

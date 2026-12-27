@@ -1,7 +1,7 @@
 /**
  * deploy-extension.js
  *
- * Packages the PCB Forge extension (via package-extension.js) and immediately
+ * Packages the PCB Forge extension (via scripts/package-extension.js) and immediately
  * installs it into a local VS Code-compatible editor for quick testing.
  *
  * Usage:

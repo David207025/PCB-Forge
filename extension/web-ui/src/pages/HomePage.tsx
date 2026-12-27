@@ -21,10 +21,8 @@ import {
   Build as BuildIcon,
   Storage as StorageIcon,
   Refresh as RefreshIcon,
-  HelpOutlined as HelpIcon,
   CheckCircle as CheckCircleIcon,
   Cancel as CancelIcon,
-  Code as CodeIcon,
   AddBox as AddBoxIcon,
   PictureAsPdf as PdfIcon
 } from '@mui/icons-material';
@@ -180,42 +178,6 @@ export default function HomePage() {
                   Compile Project PDF
                 </Button>
               </Box>
-            </Paper>
-
-            {/* Command Reference Box */}
-            <Paper elevation={2} sx={{ p: 3, borderRadius: 2, bgcolor: 'action.hover' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                <HelpIcon color="primary" />
-                <Typography variant="h6">
-                  Command Reference
-                </Typography>
-              </Box>
-              <Typography variant="body2" color="text.secondary">
-                Use the VS Code Command Palette (<code>Ctrl+Shift+P</code> / <code>Cmd+Shift+P</code>) to run background workflows:
-              </Typography>
-              <List dense>
-                <ListItem>
-                  <ListItemIcon><CodeIcon fontSize="small" /></ListItemIcon>
-                  <ListItemText
-                    primary="PCB Forge: Generate BOM"
-                    secondary="Parses board CSV and matches vector embeddings in Qdrant."
-                  />
-                </ListItem>
-                <ListItem>
-                  <ListItemIcon><CodeIcon fontSize="small" /></ListItemIcon>
-                  <ListItemText
-                    primary="PCB Forge: Generate Project"
-                    secondary="Compiles typst layout and assets into a final PDF file."
-                  />
-                </ListItem>
-                <ListItem>
-                  <ListItemIcon><CodeIcon fontSize="small" /></ListItemIcon>
-                  <ListItemText
-                    primary="PCB Forge: Create Template"
-                    secondary="Initializes a raw typst + metadata template directory."
-                  />
-                </ListItem>
-              </List>
             </Paper>
           </Grid>
         </Grid>

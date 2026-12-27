@@ -1,3 +1,4 @@
+# patch_formula.py — Injects Homebrew `service`, `caveats`, and `test` blocks into the pcbfapi formula.
 import sys
 
 formula_file = sys.argv[1]

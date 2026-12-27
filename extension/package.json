@@ -3,7 +3,7 @@
   "name": "pcbforge",
   "displayName": "PCB-Forge",
   "description": "Next-gen PCB design tool for VS Code",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "icon": "images/icon.png",
   "repository": {
     "type": "git",

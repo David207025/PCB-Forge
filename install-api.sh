@@ -1,4 +1,5 @@
 #!/bin/bash
+# install-api.sh — Reinstalls pcbfapi from the Homebrew tap and starts the background service daemon.
 set -e
 
 echo "📦 Preparing pcbfapi installation..."
