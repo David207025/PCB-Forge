@@ -168,53 +168,326 @@ pub fn get_kicad_cli_path() -> Result<PathBuf, String> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 fn extract_attr_str(tag: &str, attr_name: &str) -> Option<String> {
-    let pattern = format!("{}=\"", attr_name);
-    if let Some(start) = tag.find(&pattern) {
-        let val_start = start + pattern.len();
-        if let Some(end) = tag[val_start..].find('"') {
-            return Some(tag[val_start..val_start + end].to_string());
+    let bytes = tag.as_bytes();
+    let name_bytes = attr_name.as_bytes();
+    let mut i = 0;
+
+    while i + name_bytes.len() < bytes.len() {
+        let pos = tag[i..].find(attr_name)?;
+        let abs = i + pos;
+
+        // Require start-of-string or whitespace before attribute name so e.g.
+        // "d" never matches "id", "x" never matches "rx"/"cx", "y" never matches "ry"/"cy".
+        let prev_ok = abs == 0 || bytes[abs - 1].is_ascii_whitespace();
+        let after = abs + name_bytes.len();
+        if prev_ok && after < bytes.len() && bytes[after] == b'=' {
+            let val_part = &tag[after + 1..];
+            if let Some(rest) = val_part.strip_prefix('"') {
+                if let Some(end) = rest.find('"') {
+                    return Some(rest[..end].to_string());
+                }
+            } else if let Some(rest) = val_part.strip_prefix('\'') {
+                if let Some(end) = rest.find('\'') {
+                    return Some(rest[..end].to_string());
+                }
+            }
+            return None;
         }
+
+        i = abs + 1;
     }
-    let pattern_single = format!("{}='", attr_name);
-    if let Some(start) = tag.find(&pattern_single) {
-        let val_start = start + pattern_single.len();
-        if let Some(end) = tag[val_start..].find('\'') {
-            return Some(tag[val_start..val_start + end].to_string());
-        }
-    }
+
     None
 }
 
 fn extract_attr_num(tag: &str, attr_name: &str) -> Option<f64> {
     let s = extract_attr_str(tag, attr_name)?;
-    let cleaned: String = s
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
-        .collect();
-    cleaned.parse::<f64>().ok()
+    let nums = extract_numbers(&s);
+    nums.into_iter().next()
 }
 
 fn extract_numbers(s: &str) -> Vec<f64> {
     let mut nums = Vec::new();
-    let mut curr = String::new();
-    for c in s.chars() {
-        if c.is_ascii_digit() || c == '.' || c == '-' {
-            curr.push(c);
-        } else {
-            if !curr.is_empty() && curr != "-" && curr != "." {
-                if let Ok(n) = curr.parse::<f64>() {
-                    nums.push(n);
+    let chars: Vec<char> = s.chars().collect();
+    let mut i = 0;
+
+    while i < chars.len() {
+        let c = chars[i];
+        if !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+') {
+            i += 1;
+            continue;
+        }
+
+        let start = i;
+        let mut has_dot = c == '.';
+        i += 1;
+
+        while i < chars.len() {
+            let ch = chars[i];
+            if ch.is_ascii_digit() {
+                i += 1;
+            } else if ch == '.' && !has_dot {
+                has_dot = true;
+                i += 1;
+            } else if (ch == 'e' || ch == 'E') && i + 1 < chars.len() {
+                let next = chars[i + 1];
+                if next.is_ascii_digit() {
+                    i += 2;
+                    while i < chars.len() && chars[i].is_ascii_digit() {
+                        i += 1;
+                    }
+                } else if (next == '+' || next == '-')
+                    && i + 2 < chars.len()
+                    && chars[i + 2].is_ascii_digit()
+                {
+                    i += 3;
+                    while i < chars.len() && chars[i].is_ascii_digit() {
+                        i += 1;
+                    }
                 }
-                curr.clear();
+                break;
+            } else {
+                break;
             }
         }
-    }
-    if !curr.is_empty() && curr != "-" && curr != "." {
-        if let Ok(n) = curr.parse::<f64>() {
+
+        let token: String = chars[start..i].iter().collect();
+        if let Ok(n) = token.parse::<f64>() {
             nums.push(n);
         }
     }
+
     nums
+}
+
+/// Tokenizes an SVG path `d` attribute into commands and numbers, visiting each
+/// actual geometric point without misaligning X/Y on `A`, `H`, `V`, or relative commands.
+fn visit_svg_path_points<F>(d: &str, mut visit: F)
+where
+    F: FnMut(f64, f64),
+{
+    let chars: Vec<char> = d.chars().collect();
+    let mut i = 0;
+    let mut cmd: Option<char> = None;
+    let mut cur_x = 0.0_f64;
+    let mut cur_y = 0.0_f64;
+    let mut start_x = 0.0_f64;
+    let mut start_y = 0.0_f64;
+
+    let read_number = |chars: &[char], idx: &mut usize| -> Option<f64> {
+        while *idx < chars.len() {
+            let c = chars[*idx];
+            if c.is_ascii_whitespace() || c == ',' {
+                *idx += 1;
+            } else {
+                break;
+            }
+        }
+        if *idx >= chars.len() {
+            return None;
+        }
+        let c = chars[*idx];
+        if !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+') {
+            return None;
+        }
+
+        let start = *idx;
+        let mut has_dot = c == '.';
+        *idx += 1;
+
+        while *idx < chars.len() {
+            let ch = chars[*idx];
+            if ch.is_ascii_digit() {
+                *idx += 1;
+            } else if ch == '.' && !has_dot {
+                has_dot = true;
+                *idx += 1;
+            } else if (ch == 'e' || ch == 'E') && *idx + 1 < chars.len() {
+                let next = chars[*idx + 1];
+                if next.is_ascii_digit() {
+                    *idx += 2;
+                    while *idx < chars.len() && chars[*idx].is_ascii_digit() {
+                        *idx += 1;
+                    }
+                } else if (next == '+' || next == '-')
+                    && *idx + 2 < chars.len()
+                    && chars[*idx + 2].is_ascii_digit()
+                {
+                    *idx += 3;
+                    while *idx < chars.len() && chars[*idx].is_ascii_digit() {
+                        *idx += 1;
+                    }
+                }
+                break;
+            } else {
+                break;
+            }
+        }
+
+        let token: String = chars[start..*idx].iter().collect();
+        token.parse::<f64>().ok()
+    };
+
+    while i < chars.len() {
+        while i < chars.len() && (chars[i].is_ascii_whitespace() || chars[i] == ',') {
+            i += 1;
+        }
+        if i >= chars.len() {
+            break;
+        }
+
+        if chars[i].is_ascii_alphabetic() {
+            cmd = Some(chars[i]);
+            i += 1;
+        }
+
+        let active_cmd = match cmd {
+            Some(c) => c,
+            None => break,
+        };
+
+        match active_cmd {
+            'M' | 'm' => {
+                let (Some(x), Some(y)) = (read_number(&chars, &mut i), read_number(&chars, &mut i))
+                else {
+                    break;
+                };
+                if active_cmd == 'm' {
+                    cur_x += x;
+                    cur_y += y;
+                } else {
+                    cur_x = x;
+                    cur_y = y;
+                }
+                start_x = cur_x;
+                start_y = cur_y;
+                visit(cur_x, cur_y);
+                // Implicit subsequent coordinate pairs are treated as L / l
+                cmd = Some(if active_cmd == 'm' { 'l' } else { 'L' });
+            }
+            'L' | 'l' | 'T' | 't' => {
+                let (Some(x), Some(y)) = (read_number(&chars, &mut i), read_number(&chars, &mut i))
+                else {
+                    break;
+                };
+                if active_cmd.is_ascii_lowercase() {
+                    cur_x += x;
+                    cur_y += y;
+                } else {
+                    cur_x = x;
+                    cur_y = y;
+                }
+                visit(cur_x, cur_y);
+            }
+            'H' | 'h' => {
+                let Some(x) = read_number(&chars, &mut i) else {
+                    break;
+                };
+                if active_cmd == 'h' {
+                    cur_x += x;
+                } else {
+                    cur_x = x;
+                }
+                visit(cur_x, cur_y);
+            }
+            'V' | 'v' => {
+                let Some(y) = read_number(&chars, &mut i) else {
+                    break;
+                };
+                if active_cmd == 'v' {
+                    cur_y += y;
+                } else {
+                    cur_y = y;
+                }
+                visit(cur_x, cur_y);
+            }
+            'C' | 'c' => {
+                let (Some(x1), Some(y1), Some(x2), Some(y2), Some(x), Some(y)) = (
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                ) else {
+                    break;
+                };
+                if active_cmd == 'c' {
+                    visit(cur_x + x1, cur_y + y1);
+                    visit(cur_x + x2, cur_y + y2);
+                    cur_x += x;
+                    cur_y += y;
+                } else {
+                    visit(x1, y1);
+                    visit(x2, y2);
+                    cur_x = x;
+                    cur_y = y;
+                }
+                visit(cur_x, cur_y);
+            }
+            'S' | 's' | 'Q' | 'q' => {
+                let (Some(x1), Some(y1), Some(x), Some(y)) = (
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                ) else {
+                    break;
+                };
+                if active_cmd.is_ascii_lowercase() {
+                    visit(cur_x + x1, cur_y + y1);
+                    cur_x += x;
+                    cur_y += y;
+                } else {
+                    visit(x1, y1);
+                    cur_x = x;
+                    cur_y = y;
+                }
+                visit(cur_x, cur_y);
+            }
+            'A' | 'a' => {
+                // Arc has 7 parameters: rx ry x-axis-rotation large-arc-flag sweep-flag x y.
+                // Only (x, y) is the endpoint coordinate; ignoring rx/ry/flags prevents
+                // bogus (0, 0) bounds and avoids shifting X/Y on subsequent commands.
+                let (
+                    Some(_rx),
+                    Some(_ry),
+                    Some(_rot),
+                    Some(_large_arc),
+                    Some(_sweep),
+                    Some(x),
+                    Some(y),
+                ) = (
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                    read_number(&chars, &mut i),
+                )
+                else {
+                    break;
+                };
+                if active_cmd == 'a' {
+                    cur_x += x;
+                    cur_y += y;
+                } else {
+                    cur_x = x;
+                    cur_y = y;
+                }
+                visit(cur_x, cur_y);
+            }
+            'Z' | 'z' => {
+                cur_x = start_x;
+                cur_y = start_y;
+                cmd = None;
+            }
+            _ => {
+                break;
+            }
+        }
+    }
 }
 
 fn parse_svg_viewbox(svg: &str) -> Option<(f64, f64, f64, f64)> {
@@ -309,12 +582,7 @@ pub fn trim_svg_whitespace(svg_path: &Path) -> Result<(), String> {
         };
 
         if let Some(d_str) = extract_attr_str(tag, "d") {
-            let nums = extract_numbers(&d_str);
-            for chunk in nums.chunks(2) {
-                if chunk.len() == 2 {
-                    update(chunk[0], chunk[1]);
-                }
-            }
+            visit_svg_path_points(&d_str, &mut update);
         }
 
         if let Some(pts_str) = extract_attr_str(tag, "points") {
@@ -1291,4 +1559,76 @@ pub fn compute_template_checksum(meta: &Template, variants: &[String]) -> String
         hash = hash.wrapping_mul(prime);
     }
     format!("{:032x}", hash)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_attr_str_matches_whole_attribute_names_only() {
+        let tag = r#"path id="p1" rx="9" cx="10" cy="20" opacity="0.5" d="M 1 2""#;
+        assert_eq!(extract_attr_str(tag, "d"), Some("M 1 2".to_string()));
+        assert_eq!(extract_attr_str(tag, "x"), None);
+        assert_eq!(extract_attr_str(tag, "y"), None);
+        assert_eq!(extract_attr_num(tag, "cx"), Some(10.0));
+        assert_eq!(extract_attr_num(tag, "cy"), Some(20.0));
+    }
+
+    #[test]
+    fn extract_numbers_handles_scientific_and_glued_signs() {
+        assert_eq!(
+            extract_numbers("10-5 1.5e-2 .25.75"),
+            vec![10.0, -5.0, 0.015, 0.25, 0.75]
+        );
+    }
+
+    #[test]
+    fn visit_svg_path_points_handles_arc_without_swapping_xy() {
+        let mut pts = Vec::new();
+        visit_svg_path_points(
+            "M 26.4537 46.2776 A 0.2400 0.2400 0.0 0 0 26.6937 46.5176 L 30.0 50.0",
+            |x, y| pts.push((x, y)),
+        );
+        assert_eq!(
+            pts,
+            vec![(26.4537, 46.2776), (26.6937, 46.5176), (30.0, 50.0)]
+        );
+    }
+
+    #[test]
+    fn visit_svg_path_points_handles_hv_and_relative_commands() {
+        let mut pts = Vec::new();
+        visit_svg_path_points("M 10 20 H 30 V 40 h -5 v 10 l 2 3 Z", |x, y| {
+            pts.push((x, y))
+        });
+        assert_eq!(
+            pts,
+            vec![
+                (10.0, 20.0),
+                (30.0, 20.0),
+                (30.0, 40.0),
+                (25.0, 40.0),
+                (25.0, 50.0),
+                (27.0, 53.0),
+            ]
+        );
+    }
+
+    #[test]
+    fn trim_svg_whitespace_does_not_expand_bounds_from_arcs() {
+        let tmp = std::env::temp_dir().join("pcbf_trim_arc_test.svg");
+        let svg = r#"<svg width="100mm" height="100mm" viewBox="0 0 100 100">
+<path d="M 20 30 A 0.5 0.5 0 0 0 25 35 L 40 50 Z"/>
+</svg>"#;
+        fs::write(&tmp, svg).unwrap();
+        trim_svg_whitespace(&tmp).unwrap();
+        let out = fs::read_to_string(&tmp).unwrap();
+        let _ = fs::remove_file(&tmp);
+        assert!(
+            out.contains(r#"viewBox="18.00 28.00 24.00 24.00""#),
+            "unexpected viewBox output: {}",
+            out
+        );
+    }
 }

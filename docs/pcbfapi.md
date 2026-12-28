@@ -212,6 +212,13 @@ Discovers the absolute path to the `kicad-cli` executable.
 
 ---
 
+#### `fn visit_svg_path_points<F>(d: &str, mut visit: F) where F: FnMut(f64, f64),`
+
+Tokenizes an SVG path `d` attribute into commands and numbers, visiting each
+actual geometric point without misaligning X/Y on `A`, `H`, `V`, or relative commands.
+
+---
+
 #### `pub fn resolve_project_path(raw_path_str: &str, base_dir: &Path) -> String`
 
 Resolves a raw path string into a relative path string relative to `base_dir`.

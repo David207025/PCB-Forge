@@ -15,3 +15,7 @@ The process of generating a project from a prepared ```test.pcbf``` file.
 ![Generation Results](./pcbf_results.gif)
 
 Finalized results of the file generation.
+
+# Dashboard
+
+![Dashboard](./dashboard.png)
