@@ -1,4 +1,4 @@
-# PCB Forge ⚡
+# PCB-Forge
 
 A comprehensive, developer-centric documentation toolchain for hardware and PCB engineers. **PCB Forge** integrates a **VS Code extension**, a **native Rust backend (`pcbfapi`)**, automated **KiCad CLI** exports, and an in-memory **Typst** compilation engine to generate publication-grade PDF documentation, manufacturing packets, and schematic sheets directly from your EDA project files.
 
@@ -6,7 +6,7 @@ A comprehensive, developer-centric documentation toolchain for hardware and PCB 
 
 ---
 
-## 🏗️ Architecture Overview
+## Architecture Overview
 
 The PCB Forge monorepo is structured into three primary components:
 
@@ -37,9 +37,8 @@ PCB-Forge/
 3. **The Extension (`extension/`)**: Seamlessly connects to the background daemon over the HTTP endpoint. Shows daemon connection status in the VS Code status bar and provides commands to manage the service and verify permissions.
 4. **Asset Generation & Typst Compilation**: Hardware schematics, layer SVGs, markdown notes, and project metadata are exported via KiCad CLI and compiled in-memory to publication-grade vector PDFs.
 
----
 
-## ⚙️ Service & Daemon Management
+## Service & Daemon Management
 
 The `pcbfapi` binary can be installed and managed as a background service:
 
@@ -63,9 +62,8 @@ brew install pcbfapi
 brew services start pcbfapi
 ```
 
----
 
-## 🛠️ Subscripts Tutorial & Reference
+## Subscripts Tutorial & Reference
 
 The project includes several automation scripts at the repository root. Below is a detailed guide on what each script does and when to use it:
 
@@ -145,7 +143,7 @@ The project includes several automation scripts at the repository root. Below is
 
 ---
 
-## 🚀 Quick Start for Development
+## Quick Start for Development
 
 ### Prerequisites
 - **Node.js** (v18+) & **pnpm**
@@ -179,11 +177,9 @@ The project includes several automation scripts at the repository root. Below is
 
 ---
 
-## 🧪 Example & Testing Environment
+## Example & Testing Environment
 
 A complete, self-contained example workspace is available in the [`test/`](./test) directory (see [`test/README.md`](./test/README.md) for full setup and usage instructions). It includes a sample `.pcbf` project configuration, cloned **Venturi** KiCad schematic and PCB files, and an automated script that installs the required template into `~/.pcb-forge/templates`, syncs its schema, and compiles a full multi-page PDF document via the `pcbfapi` daemon.
-
-For a working example, see [`test/README.md`](./test/README.md) and [`test/test.pcbf`](./test/test.pcbf). Internal reference docs are in [`docs/`](./docs/README.md).
 
 **Prerequisites:** `pcbfapi` installed via Homebrew or [GitHub Releases](https://github.com/David207025/PCB-Forge/releases), and the **PCB Forge** VS Code extension installed (from the Marketplace, a `.vsix` release, or locally via `pnpm deploy`).
 
@@ -192,6 +188,8 @@ For a working example, see [`test/README.md`](./test/README.md) and [`test/test.
 2. Create a template (`PCB Forge: Create Template`) or place one in `~/.pcb-forge/templates/src/`, then run `PCB Forge: Generate Templates`.
 3. Create a project (`PCB Forge: Create Project`) and fill in fields/pages in the generated `.pcbf` file.
 4. Run `PCB Forge: Generate Project` to compile the PDF.
+
+**Other options:** The [`/media`](./media/) folder contains [CAPTIONS.md](./media/CAPTIONS.md) with videos and screenshots of PCB-Forge. One such recording shows the premade PCBF file ([`test.pcbf`](./test/test.pcbf)), as well as the process of generating the documentation.
 
 ### Useful commands
 
