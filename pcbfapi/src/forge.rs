@@ -260,234 +260,96 @@ fn extract_numbers(s: &str) -> Vec<f64> {
     nums
 }
 
-/// Tokenizes an SVG path `d` attribute into commands and numbers, visiting each
-/// actual geometric point without misaligning X/Y on `A`, `H`, `V`, or relative commands.
-fn visit_svg_path_points<F>(d: &str, mut visit: F)
-where
-    F: FnMut(f64, f64),
-{
-    let chars: Vec<char> = d.chars().collect();
+// ─────────────────────────────────────────────────────────────────────────────
+// SVG post-processing (via usvg)
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn shared_fontdb() -> std::sync::Arc<fontdb::Database> {
+    static FONT_DB: std::sync::OnceLock<std::sync::Arc<fontdb::Database>> =
+        std::sync::OnceLock::new();
+    FONT_DB
+        .get_or_init(|| {
+            let mut db = fontdb::Database::new();
+            db.load_system_fonts();
+            std::sync::Arc::new(db)
+        })
+        .clone()
+}
+
+/// Replaces `width`, `height`, and `viewBox` on the root `<svg ...>` tag of a copy
+/// so `usvg` uses an identity root transform and reports bounding boxes directly in
+/// the SVG's own user / `viewBox` coordinate space while keeping percentage units
+/// relative to `(canvas_w, canvas_h)`.
+fn normalize_svg_root_for_bbox(svg: &str, canvas_w: f64, canvas_h: f64) -> String {
+    let Some(svg_start) = svg.find("<svg") else {
+        return svg.to_string();
+    };
+    let Some(rel_end) = svg[svg_start..].find('>') else {
+        return svg.to_string();
+    };
+    let tag_end = svg_start + rel_end;
+    let mut tag = svg[svg_start..tag_end].to_string();
+
+    for attr in ["viewBox", "width", "height"] {
+        tag = strip_attr(&tag, attr);
+    }
+
+    let mut out = String::with_capacity(svg.len() + 64);
+    out.push_str(&svg[..svg_start]);
+    out.push_str(&tag);
+    if canvas_w > 0.0 && canvas_h > 0.0 {
+        out.push_str(&format!(
+            " width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\"",
+            canvas_w, canvas_h, canvas_w, canvas_h
+        ));
+    }
+    out.push_str(&svg[tag_end..]);
+    out
+}
+
+fn strip_attr(tag: &str, attr_name: &str) -> String {
+    let mut result = String::with_capacity(tag.len());
+    let bytes = tag.as_bytes();
+    let name_bytes = attr_name.as_bytes();
     let mut i = 0;
-    let mut cmd: Option<char> = None;
-    let mut cur_x = 0.0_f64;
-    let mut cur_y = 0.0_f64;
-    let mut start_x = 0.0_f64;
-    let mut start_y = 0.0_f64;
 
-    let read_number = |chars: &[char], idx: &mut usize| -> Option<f64> {
-        while *idx < chars.len() {
-            let c = chars[*idx];
-            if c.is_ascii_whitespace() || c == ',' {
-                *idx += 1;
-            } else {
-                break;
-            }
-        }
-        if *idx >= chars.len() {
-            return None;
-        }
-        let c = chars[*idx];
-        if !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+') {
-            return None;
-        }
-
-        let start = *idx;
-        let mut has_dot = c == '.';
-        *idx += 1;
-
-        while *idx < chars.len() {
-            let ch = chars[*idx];
-            if ch.is_ascii_digit() {
-                *idx += 1;
-            } else if ch == '.' && !has_dot {
-                has_dot = true;
-                *idx += 1;
-            } else if (ch == 'e' || ch == 'E') && *idx + 1 < chars.len() {
-                let next = chars[*idx + 1];
-                if next.is_ascii_digit() {
-                    *idx += 2;
-                    while *idx < chars.len() && chars[*idx].is_ascii_digit() {
-                        *idx += 1;
+    while i < bytes.len() {
+        if let Some(pos) = tag[i..].find(attr_name) {
+            let abs = i + pos;
+            let prev_ok = abs == 0 || bytes[abs - 1].is_ascii_whitespace();
+            let after = abs + name_bytes.len();
+            if prev_ok && after < bytes.len() {
+                let mut val_start = after;
+                while val_start < bytes.len() && bytes[val_start].is_ascii_whitespace() {
+                    val_start += 1;
+                }
+                if val_start < bytes.len() && bytes[val_start] == b'=' {
+                    val_start += 1;
+                    while val_start < bytes.len() && bytes[val_start].is_ascii_whitespace() {
+                        val_start += 1;
                     }
-                } else if (next == '+' || next == '-')
-                    && *idx + 2 < chars.len()
-                    && chars[*idx + 2].is_ascii_digit()
-                {
-                    *idx += 3;
-                    while *idx < chars.len() && chars[*idx].is_ascii_digit() {
-                        *idx += 1;
+                    if val_start < bytes.len()
+                        && (bytes[val_start] == b'"' || bytes[val_start] == b'\'')
+                    {
+                        let quote = bytes[val_start] as char;
+                        if let Some(end_rel) = tag[val_start + 1..].find(quote) {
+                            let attr_end = val_start + 1 + end_rel + 1;
+                            result.push_str(&tag[i..abs]);
+                            i = attr_end;
+                            continue;
+                        }
                     }
                 }
-                break;
-            } else {
-                break;
             }
-        }
-
-        let token: String = chars[start..*idx].iter().collect();
-        token.parse::<f64>().ok()
-    };
-
-    while i < chars.len() {
-        while i < chars.len() && (chars[i].is_ascii_whitespace() || chars[i] == ',') {
-            i += 1;
-        }
-        if i >= chars.len() {
+            result.push_str(&tag[i..after]);
+            i = after;
+        } else {
+            result.push_str(&tag[i..]);
             break;
         }
-
-        if chars[i].is_ascii_alphabetic() {
-            cmd = Some(chars[i]);
-            i += 1;
-        }
-
-        let active_cmd = match cmd {
-            Some(c) => c,
-            None => break,
-        };
-
-        match active_cmd {
-            'M' | 'm' => {
-                let (Some(x), Some(y)) = (read_number(&chars, &mut i), read_number(&chars, &mut i))
-                else {
-                    break;
-                };
-                if active_cmd == 'm' {
-                    cur_x += x;
-                    cur_y += y;
-                } else {
-                    cur_x = x;
-                    cur_y = y;
-                }
-                start_x = cur_x;
-                start_y = cur_y;
-                visit(cur_x, cur_y);
-                // Implicit subsequent coordinate pairs are treated as L / l
-                cmd = Some(if active_cmd == 'm' { 'l' } else { 'L' });
-            }
-            'L' | 'l' | 'T' | 't' => {
-                let (Some(x), Some(y)) = (read_number(&chars, &mut i), read_number(&chars, &mut i))
-                else {
-                    break;
-                };
-                if active_cmd.is_ascii_lowercase() {
-                    cur_x += x;
-                    cur_y += y;
-                } else {
-                    cur_x = x;
-                    cur_y = y;
-                }
-                visit(cur_x, cur_y);
-            }
-            'H' | 'h' => {
-                let Some(x) = read_number(&chars, &mut i) else {
-                    break;
-                };
-                if active_cmd == 'h' {
-                    cur_x += x;
-                } else {
-                    cur_x = x;
-                }
-                visit(cur_x, cur_y);
-            }
-            'V' | 'v' => {
-                let Some(y) = read_number(&chars, &mut i) else {
-                    break;
-                };
-                if active_cmd == 'v' {
-                    cur_y += y;
-                } else {
-                    cur_y = y;
-                }
-                visit(cur_x, cur_y);
-            }
-            'C' | 'c' => {
-                let (Some(x1), Some(y1), Some(x2), Some(y2), Some(x), Some(y)) = (
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                ) else {
-                    break;
-                };
-                if active_cmd == 'c' {
-                    visit(cur_x + x1, cur_y + y1);
-                    visit(cur_x + x2, cur_y + y2);
-                    cur_x += x;
-                    cur_y += y;
-                } else {
-                    visit(x1, y1);
-                    visit(x2, y2);
-                    cur_x = x;
-                    cur_y = y;
-                }
-                visit(cur_x, cur_y);
-            }
-            'S' | 's' | 'Q' | 'q' => {
-                let (Some(x1), Some(y1), Some(x), Some(y)) = (
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                ) else {
-                    break;
-                };
-                if active_cmd.is_ascii_lowercase() {
-                    visit(cur_x + x1, cur_y + y1);
-                    cur_x += x;
-                    cur_y += y;
-                } else {
-                    visit(x1, y1);
-                    cur_x = x;
-                    cur_y = y;
-                }
-                visit(cur_x, cur_y);
-            }
-            'A' | 'a' => {
-                // Arc has 7 parameters: rx ry x-axis-rotation large-arc-flag sweep-flag x y.
-                // Only (x, y) is the endpoint coordinate; ignoring rx/ry/flags prevents
-                // bogus (0, 0) bounds and avoids shifting X/Y on subsequent commands.
-                let (
-                    Some(_rx),
-                    Some(_ry),
-                    Some(_rot),
-                    Some(_large_arc),
-                    Some(_sweep),
-                    Some(x),
-                    Some(y),
-                ) = (
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                    read_number(&chars, &mut i),
-                )
-                else {
-                    break;
-                };
-                if active_cmd == 'a' {
-                    cur_x += x;
-                    cur_y += y;
-                } else {
-                    cur_x = x;
-                    cur_y = y;
-                }
-                visit(cur_x, cur_y);
-            }
-            'Z' | 'z' => {
-                cur_x = start_x;
-                cur_y = start_y;
-                cmd = None;
-            }
-            _ => {
-                break;
-            }
-        }
     }
+
+    result
 }
 
 fn parse_svg_viewbox(svg: &str) -> Option<(f64, f64, f64, f64)> {
@@ -505,17 +367,7 @@ fn parse_svg_viewbox(svg: &str) -> Option<(f64, f64, f64, f64)> {
     None
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// SVG post-processing
-// ─────────────────────────────────────────────────────────────────────────────
-
-pub fn trim_svg_whitespace(svg_path: &Path) -> Result<(), String> {
-    let raw_content = fs::read_to_string(svg_path)
-        .map_err(|e| format!("Failed to read SVG {:?}: {}", svg_path, e))?;
-
-    let orig_vb = parse_svg_viewbox(&raw_content);
-    let (orig_w, orig_h) = orig_vb.map(|(_, _, w, h)| (w, h)).unwrap_or((0.0, 0.0));
-
+fn strip_canvas_background_rects(raw_content: &str, orig_w: f64, orig_h: f64) -> String {
     let mut content = String::with_capacity(raw_content.len());
     let mut pos = 0;
     while let Some(start) = raw_content[pos..].find("<rect") {
@@ -545,80 +397,40 @@ pub fn trim_svg_whitespace(svg_path: &Path) -> Result<(), String> {
         }
     }
     content.push_str(&raw_content[pos..]);
+    content
+}
 
-    let mut min_x = f64::MAX;
-    let mut min_y = f64::MAX;
-    let mut max_x = f64::MIN;
-    let mut max_y = f64::MIN;
-    let mut count = 0;
+pub fn trim_svg_whitespace(svg_path: &Path) -> Result<(), String> {
+    let raw_content = fs::read_to_string(svg_path)
+        .map_err(|e| format!("Failed to read SVG {:?}: {}", svg_path, e))?;
 
-    for tag in content.split('<') {
-        let tag = tag.trim();
-        if tag.is_empty() || tag.starts_with('?') || tag.starts_with('!') || tag.starts_with('/') {
-            continue;
-        }
+    let orig_vb = parse_svg_viewbox(&raw_content);
+    let (orig_w, orig_h) = orig_vb.map(|(_, _, w, h)| (w, h)).unwrap_or((100.0, 100.0));
 
-        let tag_name = tag.split_whitespace().next().unwrap_or("").to_lowercase();
-        if tag_name.starts_with("svg") {
-            continue;
-        }
+    let mut content = strip_canvas_background_rects(&raw_content, orig_w, orig_h);
 
-        let mut update = |x: f64, y: f64| {
-            if x.is_finite() && y.is_finite() {
-                if x < min_x {
-                    min_x = x;
-                }
-                if x > max_x {
-                    max_x = x;
-                }
-                if y < min_y {
-                    min_y = y;
-                }
-                if y > max_y {
-                    max_y = y;
-                }
-                count += 1;
-            }
-        };
+    let normalized = normalize_svg_root_for_bbox(&content, orig_w, orig_h);
+    let options = usvg::Options {
+        fontdb: shared_fontdb(),
+        ..Default::default()
+    };
 
-        if let Some(d_str) = extract_attr_str(tag, "d") {
-            visit_svg_path_points(&d_str, &mut update);
-        }
+    let tree = usvg::Tree::from_str(&normalized, &options)
+        .map_err(|e| format!("Failed to parse SVG {:?} with usvg: {}", svg_path, e))?;
 
-        if let Some(pts_str) = extract_attr_str(tag, "points") {
-            let nums = extract_numbers(&pts_str);
-            for chunk in nums.chunks(2) {
-                if chunk.len() == 2 {
-                    update(chunk[0], chunk[1]);
-                }
-            }
-        }
+    let bbox = tree.root().abs_stroke_bounding_box();
+    let min_x = bbox.left() as f64;
+    let min_y = bbox.top() as f64;
+    let max_x = bbox.right() as f64;
+    let max_y = bbox.bottom() as f64;
 
-        if let (Some(x), Some(y)) = (extract_attr_num(tag, "x"), extract_attr_num(tag, "y")) {
-            let w = extract_attr_num(tag, "width").unwrap_or(0.0);
-            let h = extract_attr_num(tag, "height").unwrap_or(0.0);
-            update(x, y);
-            if w > 0.0 || h > 0.0 {
-                update(x + w, y + h);
-            }
-        }
-
-        if let (Some(x1), Some(y1)) = (extract_attr_num(tag, "x1"), extract_attr_num(tag, "y1")) {
-            update(x1, y1);
-            if let (Some(x2), Some(y2)) = (extract_attr_num(tag, "x2"), extract_attr_num(tag, "y2"))
-            {
-                update(x2, y2);
-            }
-        }
-
-        if let (Some(cx), Some(cy)) = (extract_attr_num(tag, "cx"), extract_attr_num(tag, "cy")) {
-            let r = extract_attr_num(tag, "r").unwrap_or(0.0);
-            update(cx - r, cy - r);
-            update(cx + r, cy + r);
-        }
-    }
-
-    if count > 0 && min_x < max_x && min_y < max_y {
+    if min_x.is_finite()
+        && min_y.is_finite()
+        && max_x.is_finite()
+        && max_y.is_finite()
+        && min_x < max_x
+        && min_y < max_y
+    {
         let width = max_x - min_x;
         let height = max_y - min_y;
 
@@ -1584,41 +1396,31 @@ mod tests {
     }
 
     #[test]
-    fn visit_svg_path_points_handles_arc_without_swapping_xy() {
-        let mut pts = Vec::new();
-        visit_svg_path_points(
-            "M 26.4537 46.2776 A 0.2400 0.2400 0.0 0 0 26.6937 46.5176 L 30.0 50.0",
-            |x, y| pts.push((x, y)),
-        );
-        assert_eq!(
-            pts,
-            vec![(26.4537, 46.2776), (26.6937, 46.5176), (30.0, 50.0)]
-        );
-    }
-
-    #[test]
-    fn visit_svg_path_points_handles_hv_and_relative_commands() {
-        let mut pts = Vec::new();
-        visit_svg_path_points("M 10 20 H 30 V 40 h -5 v 10 l 2 3 Z", |x, y| {
-            pts.push((x, y))
-        });
-        assert_eq!(
-            pts,
-            vec![
-                (10.0, 20.0),
-                (30.0, 20.0),
-                (30.0, 40.0),
-                (25.0, 40.0),
-                (25.0, 50.0),
-                (27.0, 53.0),
-            ]
+    fn trim_svg_whitespace_crops_circular_arc_path_extrema() {
+        let tmp = std::env::temp_dir().join("pcbf_trim_circle_arc_test.svg");
+        // Full circle of radius 10 centered at (50, 50) drawn with two semicircular arcs.
+        // Endpoints are only (40, 50) and (60, 50), so a naive endpoint parser misses y=40..60.
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
+<path d="M 40 50 A 10 10 0 1 0 60 50 A 10 10 0 1 0 40 50 Z"/>
+</svg>"#;
+        fs::write(&tmp, svg).unwrap();
+        trim_svg_whitespace(&tmp).unwrap();
+        let out = fs::read_to_string(&tmp).unwrap();
+        let _ = fs::remove_file(&tmp);
+        assert!(
+            out.contains(r#"viewBox="38.00 38.00 24.00 24.00""#),
+            "unexpected viewBox output: {}",
+            out
         );
     }
 
     #[test]
-    fn trim_svg_whitespace_does_not_expand_bounds_from_arcs() {
+    fn trim_svg_whitespace_scales_undersized_arc_per_svg_spec() {
         let tmp = std::env::temp_dir().join("pcbf_trim_arc_test.svg");
-        let svg = r#"<svg width="100mm" height="100mm" viewBox="0 0 100 100">
+        // Distance from (20, 30) to (25, 35) is 5*sqrt(2), so SVG scales rx=ry=0.5 up to
+        // r = 2.5*sqrt(2) ≈ 3.5355 centered at (22.5, 32.5), giving min_x ≈ 18.9645.
+        // With a 2.0 margin: left ≈ 16.96, top = 28.00, width ≈ 25.04, height = 24.00.
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
 <path d="M 20 30 A 0.5 0.5 0 0 0 25 35 L 40 50 Z"/>
 </svg>"#;
         fs::write(&tmp, svg).unwrap();
@@ -1626,7 +1428,27 @@ mod tests {
         let out = fs::read_to_string(&tmp).unwrap();
         let _ = fs::remove_file(&tmp);
         assert!(
-            out.contains(r#"viewBox="18.00 28.00 24.00 24.00""#),
+            out.contains(r#"viewBox="16.96 28.00 25.04 24.00""#),
+            "unexpected viewBox output: {}",
+            out
+        );
+    }
+
+    #[test]
+    fn trim_svg_whitespace_respects_transforms_and_ignores_background_rect() {
+        let tmp = std::env::temp_dir().join("pcbf_trim_transform_test.svg");
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="200mm" height="200mm" viewBox="0 0 200 200">
+<rect x="0" y="0" width="100%" height="100%" fill="#ffffff"/>
+<g transform="translate(50, 60)">
+  <circle cx="10" cy="10" r="5"/>
+</g>
+</svg>"##;
+        fs::write(&tmp, svg).unwrap();
+        trim_svg_whitespace(&tmp).unwrap();
+        let out = fs::read_to_string(&tmp).unwrap();
+        let _ = fs::remove_file(&tmp);
+        assert!(
+            out.contains(r#"viewBox="53.00 63.00 14.00 14.00""#),
             "unexpected viewBox output: {}",
             out
         );

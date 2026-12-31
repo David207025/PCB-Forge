@@ -3476,7 +3476,7 @@ checksum = "35fb2e5f958ec131621fdd531e9fc186ed768cbe395337403ae56c17a74c68ec"
 
 [[package]]
 name = "pcbfapi"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "axum",
@@ -3502,6 +3502,7 @@ dependencies = [
  "tray-icon",
  "typst",
  "typst-pdf",
+ "usvg",
  "which",
 ]
 
