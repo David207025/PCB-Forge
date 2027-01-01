@@ -60,17 +60,17 @@ function cleanDir(dir) {
   }
 }
 
-// Step 1: Build the React application
+// Build the React application
 execSync('pnpm --filter web-ui build', { cwd: extensionDir, stdio: 'inherit' });
 
-// Step 2: Wipe stale output so no old assets linger between builds
+// Wipe stale output so no old assets linger between builds
 console.log('🧹 Cleaning stale build output...');
 cleanDir(distDir);
 if (!fs.existsSync(distDir)) {
   fs.mkdirSync(distDir, { recursive: true });
 }
 
-// Step 3: Copy the fresh Vite output into extension/dist/
+// Copy the fresh Vite output into extension/dist/
 if (fs.existsSync(webUiDistDir)) {
   copyDirRecursive(webUiDistDir, distDir);
   console.log('✅ Web assets successfully synced to extension/dist/');

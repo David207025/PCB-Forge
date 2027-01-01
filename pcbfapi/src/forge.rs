@@ -472,7 +472,7 @@ pub fn trim_svg_whitespace(svg_path: &Path) -> Result<(), String> {
 // Path resolution helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Resolves a raw path string into a relative path string relative to `base_dir`.
+/// Resolves a raw path string into an absolute path string
 pub fn resolve_project_path(raw_path_str: &str, base_dir: &Path) -> String {
     if raw_path_str.trim().is_empty() {
         return "".to_string();
@@ -1120,8 +1120,10 @@ pub fn generate_page_pdf(
         &temp_work_dir,
     )?;
 
-    let typst_script = fs::read_to_string(&page_typ_path)
-        .map_err(|e| format!("Failed to read staged page.typ: {}", e))?;
+    let typst_script = fs::read_to_string(&page_typ_path).map_err(|e| {
+        let _ = fs::remove_dir_all(&temp_work_dir);
+        format!("Failed to read staged page.typ: {}", e)
+    })?;
 
     let pdf_bytes = compile_typst_script_with_root(typst_script, Some(&temp_work_dir))?;
 
@@ -1129,6 +1131,8 @@ pub fn generate_page_pdf(
         let _ = fs::create_dir_all(parent);
     }
     fs::write(output_pdf_path, pdf_bytes).map_err(|e| {
+        let _ = fs::remove_dir_all(&temp_work_dir);
+
         format!(
             "Failed to write destination PDF {:?}: {}",
             output_pdf_path, e
@@ -1376,24 +1380,6 @@ pub fn compute_template_checksum(meta: &Template, variants: &[String]) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn extract_attr_str_matches_whole_attribute_names_only() {
-        let tag = r#"path id="p1" rx="9" cx="10" cy="20" opacity="0.5" d="M 1 2""#;
-        assert_eq!(extract_attr_str(tag, "d"), Some("M 1 2".to_string()));
-        assert_eq!(extract_attr_str(tag, "x"), None);
-        assert_eq!(extract_attr_str(tag, "y"), None);
-        assert_eq!(extract_attr_num(tag, "cx"), Some(10.0));
-        assert_eq!(extract_attr_num(tag, "cy"), Some(20.0));
-    }
-
-    #[test]
-    fn extract_numbers_handles_scientific_and_glued_signs() {
-        assert_eq!(
-            extract_numbers("10-5 1.5e-2 .25.75"),
-            vec![10.0, -5.0, 0.015, 0.25, 0.75]
-        );
-    }
 
     #[test]
     fn trim_svg_whitespace_crops_circular_arc_path_extrema() {

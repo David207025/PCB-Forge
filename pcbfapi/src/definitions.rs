@@ -82,7 +82,7 @@ pub struct PageConfig {
 /// Top-level project configuration, deserialized from a user's `<name>.json` file.
 ///
 /// The JSON file also carries a `$schema` field for IDE validation, but that
-/// field is consumed by `forge::generate_project_pdf` before deserialization
+/// field is consumed by `main::handle_gen_project` before deserialization
 /// and is not represented in this struct.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct ProjectConfig {

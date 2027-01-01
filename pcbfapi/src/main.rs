@@ -500,7 +500,7 @@ async fn handle_init_project(
         "global_fields": meta.global_fields,
         "pages": [
             {
-                "schema": default_variant,
+                "variant": default_variant,
                 "layout": {
                     "size": "a4",
                     "orientation": true
