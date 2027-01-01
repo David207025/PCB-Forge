@@ -31,14 +31,6 @@
 #### `pub fn get_kicad_config_home() -> PathBuf`
 
 Returns the dedicated, secure KiCad config directory for PCB Forge.
-This prevents permission conflicts and TCC sandbox denials on ~/Library/Preferences/kicad.
-
----
-
-#### `fn sync_existing_kicad_tables(target_dir: &Path)`
-
-If user has existing footprint or symbol tables in their default OS KiCad directory,
-ensure they are accessible in the dedicated config directory.
 
 ---
 
@@ -223,7 +215,7 @@ relative to `(canvas_w, canvas_h)`.
 
 #### `pub fn resolve_project_path(raw_path_str: &str, base_dir: &Path) -> String`
 
-Resolves a raw path string into a relative path string relative to `base_dir`.
+Resolves a raw path string into an absolute path string
 
 ---
 
@@ -302,7 +294,7 @@ extra CLI arguments forwarded to `kicad-cli`.
 Top-level project configuration, deserialized from a user's `<name>.json` file.
 
 The JSON file also carries a `$schema` field for IDE validation, but that
-field is consumed by `forge::generate_project_pdf` before deserialization
+field is consumed by `main::handle_gen_project` before deserialization
 and is not represented in this struct.
 
 ---
@@ -409,9 +401,7 @@ Tray icon module for PCB Forge.
 
 Manages the system tray icon, its tooltip, and the status menu item
 that reflects background processing progress (e.g. PDF generation,
-schema batch runs).  All state is stored in `static mut` globals because
-the tray-icon / tao crates require the icon to be created on the main
-thread and kept alive for the lifetime of the process.
+schema batch runs).
 
 ### Declarations & Functions
 
